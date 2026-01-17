@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek Korean Engine</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fira+Code&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+
+    <div class="container">
+        <header>
+            <h1>
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                </svg>
+                DeepSeek DSKR
+            </h1>
+            <div class="status">Online</div>
+        </header>
+
+        <div id="chatLog">
+            <div class="message system">
+                한국어 학습 도우미 DeepSeek 엔진에 오신 것을 환영합니다.
+            </div>
+        </div>
+
+        <div class="typing-indicator" id="loadingIndicator">
+            DeepSeek가 생각중입니다
+            <div class="dots"><span></span><span></span><span></span></div>
+        </div>
+
+        <div class="input-area">
+            <textarea id="userInput" placeholder="메시지를 입력하세요... (Shift+Enter 줄바꿈)" rows="1"></textarea>
+            <button id="sendBtn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { ChatEngine } from './js/core/ChatEngine.js';
+        import { WebTransport } from './js/transport/WebTransport.js';
+
+        // UI Configuration
+        const engine = new ChatEngine(new WebTransport(), { maxMessages: 50 });
+
+        // Set System Prompt
+        engine.setSystemMessage("당신은 한국어 학습을 돕는 친절하고 지적인 AI 튜터입니다. 사용자의 질문에 정확하고 자연스러운 한국어로 답변하세요. 설명이 필요할 때는 명확하게 구조화하여 답변하세요.");
+
+        const chatLog = document.getElementById('chatLog');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            if (this.value === '') this.style.height = '50px';
+        });
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // Add User Message to UI
+            appendLog('user', text);
+
+            // Reset Input
+            userInput.value = '';
+            userInput.style.height = '50px';
+
+            // Set Loading State
+            setInputState(false);
+
+            // Call Engine
+            const result = await engine.sendMessage(text);
+
+            // Update UI with Response
+            setInputState(true);
+
+            if (result.success) {
+                appendLog('assistant', result.text);
+            } else {
+                appendLog('system', `오류 발생: ${result.error}`);
+            }
+        }
+
+        function appendLog(role, text) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${role}`;
+
+            // Role Label (Optional, maybe skip for user)
+            if (role !== 'user' && role !== 'system') {
+                const roleLabel = document.createElement('div');
+                roleLabel.className = 'role-label';
+                roleLabel.textContent = role === 'assistant' ? 'DeepSeek' : role;
+                msgDiv.appendChild(roleLabel);
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+
+            // Basic markdown parsing for code blocks (simple version)
+            if (role === 'assistant') {
+                const formattedText = text
+                    .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+                    .replace(/\n/g, '<br>');
+                bubble.innerHTML = formattedText;
+            } else {
+                bubble.textContent = text;
+            }
+
+            msgDiv.appendChild(bubble);
+            chatLog.appendChild(msgDiv);
+
+            // Scroll to bottom
+            scrollToBottom();
+        }
+
+        function setInputState(enabled) {
+            sendBtn.disabled = !enabled;
+            userInput.disabled = !enabled;
+            if (enabled) {
+                loadingIndicator.classList.remove('active');
+                userInput.focus();
+            } else {
+                loadingIndicator.classList.add('active');
+            }
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        // Event Listeners
+        sendBtn.onclick = sendMessage;
+
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+
+</html>
